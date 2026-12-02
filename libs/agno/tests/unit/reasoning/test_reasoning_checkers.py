@@ -249,7 +249,14 @@ def test_openai_like_with_deepseek_r1():
 
 @pytest.mark.parametrize(
     "model_id",
-    ["deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v3.1-terminus", "deepseek-v3.2-exp", "deepseek-reasoner"],
+    [
+        "deepseek-flash",
+        "deepseek-v4-pro",
+        "deepseek-v4-flash",
+        "deepseek-v3.1-terminus",
+        "deepseek-v3.2-exp",
+        "deepseek-reasoner",
+    ],
 )
 def test_openai_like_with_deepseek_thinking_ids(model_id):
     """DeepSeek thinking-mode IDs served over OpenAI-compatible endpoints are native reasoning models (#10277)."""
@@ -548,6 +555,15 @@ def test_deepseek_with_v4_flash_model():
     model = MockModel(
         class_name="DeepSeek",
         model_id="deepseek-v4-flash",
+    )
+    assert is_deepseek_reasoning_model(model) is True
+
+
+def test_deepseek_with_flash_model():
+    """Test DeepSeek model with deepseek-flash (DeepSeek-V4.1-Flash) returns True (hybrid, thinking by default)."""
+    model = MockModel(
+        class_name="DeepSeek",
+        model_id="deepseek-flash",
     )
     assert is_deepseek_reasoning_model(model) is True
 
@@ -876,3 +892,13 @@ def test_all_checkers_return_false_for_non_reasoning_model():
     assert is_groq_reasoning_model(model) is False
     assert is_ollama_reasoning_model(model) is False
     assert is_ai_foundry_reasoning_model(model) is False
+
+
+@pytest.mark.parametrize("model_id", ["deepseek-flash", "deepseek-v4-pro"])
+def test_reasoning_manager_treats_current_deepseek_ids_as_native(model_id):
+    """A DeepSeek reasoning_model on a current API id takes the native reasoning path instead of being skipped."""
+    from agno.models.deepseek import DeepSeek
+    from agno.reasoning.manager import ReasoningConfig, ReasoningManager
+
+    manager = ReasoningManager(ReasoningConfig(reasoning_model=DeepSeek(id=model_id, api_key="test")))
+    assert manager.is_native_reasoning_model() is True

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import inspect
+import json
 import threading
 from contextlib import contextmanager
 from copy import copy, deepcopy
@@ -2850,9 +2851,25 @@ class Step:
             if last_output:
                 deepest_content = self._get_deepest_content_from_step_output(last_output)
                 if deepest_content:
-                    return deepest_content
+                    return self._dict_to_executor_input(deepest_content)
 
         # If no previous step outputs, return the original message unchanged
+        return self._dict_to_executor_input(message)
+
+    def _dict_to_executor_input(self, message: Any) -> Any:
+        """Serialize plain dict data to JSON before it reaches an agent or team.
+
+        Agents and teams read a dict input as a chat Message. A dict of step data has no
+        `role`, fails that validation and was dropped, so the model never saw the input.
+        A dict that is a Message, or an executor with an input_schema, still gets the dict.
+        """
+        if (
+            isinstance(message, dict)
+            and self._executor_type in ["agent", "team"]
+            and "role" not in message
+            and getattr(self.active_executor, "input_schema", None) is None
+        ):
+            return json.dumps(message, indent=2, ensure_ascii=False, default=str)
         return message
 
     def _create_executor_step_requirement(

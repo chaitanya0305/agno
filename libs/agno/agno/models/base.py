@@ -1536,6 +1536,9 @@ class Model(ABC):
                     assistant_message=assistant_message, messages=messages, functions=_functions
                 )
                 function_call_results: List[Message] = []
+                # Only calls that really paused end the turn; a call skipped by the
+                # tool call limit or refused before approval gets a result instead.
+                paused_in_batch = False
 
                 # Execute function calls
                 for function_call_response in self.run_function_calls(
@@ -1547,6 +1550,11 @@ class Model(ABC):
                 ):
                     if self.cache_response and isinstance(function_call_response, ModelResponse):
                         streaming_responses.append(function_call_response)
+                    if (
+                        isinstance(function_call_response, ModelResponse)
+                        and function_call_response.event == ModelResponseEvent.tool_call_paused.value
+                    ):
+                        paused_in_batch = True
                     yield function_call_response
 
                 # Add a function call for each successful execution
@@ -1598,16 +1606,8 @@ class Model(ABC):
                     except Exception as e:
                         log_error(f"after_tool_results callback failed: {e}")
 
-                # If we have any tool calls that require confirmation, break the loop
-                if any(fc.function.requires_confirmation and fc.error is None for fc in function_calls_to_run):
-                    break
-
-                # If we have any tool calls that require external execution, break the loop
-                if any(fc.function.external_execution for fc in function_calls_to_run):
-                    break
-
-                # If we have any tool calls that require user input, break the loop
-                if any(fc.function.requires_user_input for fc in function_calls_to_run):
+                # If any tool call paused for confirmation, external execution or user input, break the loop
+                if paused_in_batch:
                     break
 
                 # Check if run_response has requirements (e.g., from member agent HITL)
@@ -1817,6 +1817,9 @@ class Model(ABC):
                     assistant_message=assistant_message, messages=messages, functions=_functions
                 )
                 function_call_results: List[Message] = []
+                # Only calls that really paused end the turn; a call skipped by the
+                # tool call limit or refused before approval gets a result instead.
+                paused_in_batch = False
 
                 # Execute function calls
                 async for function_call_response in self.arun_function_calls(
@@ -1828,6 +1831,11 @@ class Model(ABC):
                 ):
                     if self.cache_response and isinstance(function_call_response, ModelResponse):
                         streaming_responses.append(function_call_response)
+                    if (
+                        isinstance(function_call_response, ModelResponse)
+                        and function_call_response.event == ModelResponseEvent.tool_call_paused.value
+                    ):
+                        paused_in_batch = True
                     yield function_call_response
 
                 # Add a function call for each successful execution
@@ -1879,16 +1887,8 @@ class Model(ABC):
                     except Exception as e:
                         log_error(f"after_tool_results callback failed: {e}")
 
-                # If we have any tool calls that require confirmation, break the loop
-                if any(fc.function.requires_confirmation and fc.error is None for fc in function_calls_to_run):
-                    break
-
-                # If we have any tool calls that require external execution, break the loop
-                if any(fc.function.external_execution for fc in function_calls_to_run):
-                    break
-
-                # If we have any tool calls that require user input, break the loop
-                if any(fc.function.requires_user_input for fc in function_calls_to_run):
+                # If any tool call paused for confirmation, external execution or user input, break the loop
+                if paused_in_batch:
                     break
 
                 # Check if run_response has requirements (e.g., from member agent HITL)

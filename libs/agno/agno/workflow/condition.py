@@ -21,6 +21,7 @@ from agno.utils.log import log_debug, log_error, log_warning, logger
 from agno.workflow.cel import CEL_AVAILABLE, evaluate_cel_condition_evaluator, is_cel_expression
 from agno.workflow.step import Step, UnresolvableCallableError
 from agno.workflow.types import (
+    merge_previous_step_outputs,
     ErrorRequirement,
     HumanReview,
     OnError,
@@ -351,11 +352,9 @@ class Condition:
             all_files = step_outputs.files or []
             previous_step_content = step_outputs.content
 
-        updated_previous_step_outputs = {}
-        if step_input.previous_step_outputs:
-            updated_previous_step_outputs.update(step_input.previous_step_outputs)
-        if condition_step_outputs:
-            updated_previous_step_outputs.update(condition_step_outputs)
+        updated_previous_step_outputs = merge_previous_step_outputs(
+            step_input.previous_step_outputs, condition_step_outputs
+        )
 
         return StepInput(
             input=step_input.input,

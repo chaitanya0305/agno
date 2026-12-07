@@ -296,6 +296,27 @@ class WorkflowExecutionInput:
         }
 
 
+def merge_previous_step_outputs(
+    previous_step_outputs: Optional[Dict[str, "StepOutput"]],
+    newer_step_outputs: Optional[Dict[str, "StepOutput"]],
+) -> Dict[str, "StepOutput"]:
+    """Merge step outputs so the newer ones come last, in the order they ran.
+
+    ``StepInput.get_last_step_content`` reads the last entry of ``previous_step_outputs``.
+    A plain ``dict.update`` keeps an existing key at its old position, so when a step
+    runs again under a name that is already present (e.g. the second iteration of a
+    Loop with ``forward_iteration_output=True``) the stale entry would stay last.
+    """
+    merged: Dict[str, "StepOutput"] = {}
+    if previous_step_outputs:
+        merged.update(previous_step_outputs)
+    if newer_step_outputs:
+        for name, output in newer_step_outputs.items():
+            merged.pop(name, None)
+            merged[name] = output
+    return merged
+
+
 @dataclass
 class StepInput:
     """Input data for a step execution"""

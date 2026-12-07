@@ -18,7 +18,15 @@ from agno.run.workflow import (
 from agno.session.workflow import WorkflowSession
 from agno.utils.log import log_debug, logger
 from agno.workflow.step import Step, UnresolvableCallableError
-from agno.workflow.types import HumanReview, OnReject, StepInput, StepOutput, StepRequirement, StepType
+from agno.workflow.types import (
+    HumanReview,
+    OnReject,
+    StepInput,
+    StepOutput,
+    StepRequirement,
+    StepType,
+    merge_previous_step_outputs,
+)
 
 WorkflowSteps = List[
     Union[
@@ -225,11 +233,9 @@ class Steps:
             step_files = step_outputs.files or []
             previous_step_content = step_outputs.content
 
-        updated_previous_step_outputs = {}
-        if step_input.previous_step_outputs:
-            updated_previous_step_outputs.update(step_input.previous_step_outputs)
-        if steps_step_outputs:
-            updated_previous_step_outputs.update(steps_step_outputs)
+        updated_previous_step_outputs = merge_previous_step_outputs(
+            step_input.previous_step_outputs, steps_step_outputs
+        )
 
         return StepInput(
             input=step_input.input,
